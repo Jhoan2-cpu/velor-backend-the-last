@@ -261,7 +261,7 @@ class AuthController extends Controller
 
                     $user->settings()->create([
                         'locale' => $locale,
-                        'time_zone_name' => 'UTC',
+                        'time_zone_name' => 'America/Lima',
                     ]);
                 }
 
@@ -337,7 +337,7 @@ class AuthController extends Controller
             [],
             [
                 'locale' => $this->normalizeLocale($user->locale),
-                'time_zone_name' => 'UTC',
+                'time_zone_name' => 'America/Lima',
             ]
         );
 

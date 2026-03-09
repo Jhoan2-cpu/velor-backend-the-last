@@ -146,6 +146,68 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('data.settings.time_zone_name', 'America/New_York');
     }
 
+    public function test_login_with_invalid_credentials_returns_invalid_credentials_code(): void
+    {
+        $this->seedUser();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'anton@velor.app',
+            'password' => 'wrong-password',
+        ])->assertUnauthorized()
+            ->assertJsonPath('code', 'INVALID_CREDENTIALS');
+    }
+
+    public function test_refresh_from_revoked_session_returns_session_revoked_code(): void
+    {
+        $user = $this->seedUser();
+
+        $loginOne = $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'secret12345',
+        ])->assertOk();
+
+        $oldRefreshToken = (string) $loginOne->json('data.refresh_token');
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'secret12345',
+        ])->assertOk();
+
+        $this->postJson('/api/v1/auth/refresh', [
+            'refresh_token' => $oldRefreshToken,
+        ])->assertUnauthorized()
+            ->assertJsonPath('code', 'SESSION_REVOKED');
+    }
+
+    public function test_validation_error_format_for_register(): void
+    {
+        $this->postJson('/api/v1/auth/register', [])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'The given data was invalid.')
+            ->assertJsonPath('code', 'VALIDATION_ERROR')
+            ->assertJsonStructure([
+                'message',
+                'code',
+                'errors' => [
+                    'display_name',
+                    'email',
+                    'password',
+                    'locale',
+                    'time_zone_name',
+                ],
+            ]);
+    }
+
+    public function test_google_redirect_returns_config_error_when_not_configured(): void
+    {
+        config()->set('jwt.google.client_id', '');
+        config()->set('jwt.google.redirect_uri', '');
+
+        $this->getJson('/api/v1/auth/google/redirect?intent=login')
+            ->assertStatus(500)
+            ->assertJsonPath('code', 'GOOGLE_OAUTH_NOT_CONFIGURED');
+    }
+
     private function seedUser(): User
     {
         $user = User::create([
